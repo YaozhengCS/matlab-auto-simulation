@@ -1,0 +1,11 @@
+*.m~
+*.asv
+*.fig
+*.mat
+simulation_results.mat
+simulation_report.txt
+BuckBoost_Simulation_Report.pdf
+simulation_waveforms.png
+.DS_Store
+__pycache__/
+.hermes-verify.sh

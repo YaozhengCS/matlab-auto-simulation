@@ -1,0 +1,45 @@
+name: Intel Mac MATLAB Simulation + Report
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:    # Allow manual trigger from GitHub UI
+
+jobs:
+  simulation-job:
+    runs-on: self-hosted   # Your Intel Mac
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run Buck-Boost Simulation
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd ${{ github.workspace }} && run('main_simulation.m')
+
+      - name: Upload Simulation Report (Text)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simulation-Report-TXT
+          path: simulation_report.txt
+
+      - name: Upload Simulation Waveforms
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simulation-Waveforms
+          path: simulation_waveforms.png
+
+      - name: Upload Simulation Results (MAT)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simulation-Results-MAT
+          path: simulation_results.mat
+
+      - name: Upload PDF Report (if generated)
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: BuckBoost-PDF-Report
+          path: BuckBoost_Simulation_Report.pdf
