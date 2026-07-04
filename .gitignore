@@ -9,3 +9,5 @@ simulation_waveforms.png
 .DS_Store
 __pycache__/
 .hermes-verify.sh
+*.slxc
+slprj/

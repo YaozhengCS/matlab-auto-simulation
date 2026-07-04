@@ -25,7 +25,7 @@ if ! command -v matlab &> /dev/null; then
     fi
 fi
 
-# 运行仿真
+# 运行仿真（自动检测脚本或 Simulink）
 echo "[1/2] 运行 Buck-Boost 仿真..."
 matlab -batch "run('main_simulation.m')" 2>&1
 SIM_STATUS=$?
