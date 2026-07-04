@@ -1,0 +1,73 @@
+===============================================================
+    Buck-Boost Simulink Model: Build Guide
+    File: buck_boost_simulink.slx
+===============================================================
+
+--- Circuit Parameters ---
+  Vin=12.0V  Vout_des=-18.0V  L=100uH  C=220uF
+  R=10.0Ohm  fs=50kHz  D=0.60(60%)
+  Solver: ode45 | MaxStep: 2e-7 | StopTime: tS=20ms
+
+--- How to Open ---
+  MATLAB Command Window: >> open("buck_boost_simulink.slx")
+  Or double-click buck_boost_simulink.slx in file browser
+  Then click Run (▶) to simulate, double-click Scope to see Vout
+
+--- Block-by-Block Instructions ---
+
+STEP 1: PWM Generator
+  Library: Simulink > Sources > Pulse Generator
+  Name: PWM
+  Settings:
+    Amplitude = 1
+    Period = 1/fs = 1/50000 = 2e-05 s
+    PulseWidth = 100*D = 60%
+    PhaseDelay = 0
+  Output: PWM switching signal (1=ON, 0=OFF)
+
+STEP 2: NOT Gate (1-pwm)
+  U1: Simulink > Math Operations > Unary Minus
+    Connect PWM → U1 input
+  C1: Simulink > Sources > Constant = 1
+  NOT: Simulink > Math Operations > Add, Inputs = "+-"
+    Connect C1(+) + U1(-) → NOT output = 1-pwm
+
+STEP 3: Inductor Current (dIL/dt)
+  Equation: dIL/dt = (Vin*pwm - vC*~pwm)/L
+  VinC: Constant = Vin = 12.0
+  P1: Product(VinC, PWM) → Vin*pwm
+  P2: Product(vC, NOT) → vC*~pwm (vC from capacitor output)
+  S1: Add(P1, P2) → Vin*pwm + vC*~pwm
+  G1: Gain = 1/L = 10000
+  INTL: Integrator, IC=0 → iL output
+
+STEP 4: Capacitor Voltage (dVC/dt)
+  Equation: dVC/dt = -iL*~pwm/C - vC/(R*C)
+  P3: Product(iL, NOT) → iL*~pwm
+  G2: Gain = -1/(R*C) = -454.545
+  S2: Add(P3, G2) → -iL*~pwm/C - vC/(R*C)
+  INTC: Integrator, IC=0 → vC output
+
+STEP 5: Feedback Connection
+  Connect INTC output → P2 input 2 (vC feedback to inductor branch)
+
+STEP 6: Signal Outputs
+  To Workspace blocks: pwm, iL, vC
+  Scope: connect to vC to view output voltage
+
+--- To Modify Parameters ---
+  Open Model Explorer (Ctrl+H) > Model Workspace
+  Edit values:
+    Vin  = 12.0   (input voltage)
+    L    = 1.00e-04  (inductance)
+    C    = 2.20e-04  (capacitance)
+    R    = 10.0   (load)
+    fs   = 50000   (switching frequency)
+    D    = 0.60   (duty cycle)
+    tS   = 2.00e-02  (simulation stop time)
+  Then re-run simulation.
+
+===============================================================
+  To run: MATLAB > sim("buck_boost_simulink")
+  To rebuild: MATLAB > run("src/create_buck_boost_slx")
+===============================================================

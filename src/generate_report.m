@@ -84,6 +84,43 @@ function generate_report()
     end
     report_lines{end+1} = '';
 
+    report_lines{end+1} = '--- Simulink Model Construction ---';
+    report_lines{end+1} = 'File: buck_boost_simulink.slx (basic blocks, no Simscape Electrical)';
+    report_lines{end+1} = '';
+    report_lines{end+1} = 'Block Diagram: State-space averaged CCM model';
+    report_lines{end+1} = '  dIL/dt = Vin*pwm/L - vC*~pwm/L';
+    report_lines{end+1} = '  dVC/dt = -iL*~pwm/C - vC/(R*C)';
+    report_lines{end+1} = '';
+    report_lines{end+1} = '--- Blocks & Parameters ---';
+    report_lines{end+1} = '1. Pulse Generator (Simulink/Sources)';
+    report_lines{end+1} = '   Name: PWM | Amplitude=1 | Period=1/fs | PulseWidth=100*D';
+    report_lines{end+1} = '   → Generates switching signal at fs=50kHz, duty=D=0.6';
+    report_lines{end+1} = '';
+    report_lines{end+1} = '2. NOT Gate (Math Ops: Unary Minus + Add)';
+    report_lines{end+1} = '   U1: Unary Minus on PWM | C1: Constant=1 | NOT: Add(+-)';
+    report_lines{end+1} = '   → Outputs 1-pwm (OFF period signal)';
+    report_lines{end+1} = '';
+    report_lines{end+1} = '3. Inductor Current Branch:';
+    report_lines{end+1} = '   VinC: Constant=Vin';
+    report_lines{end+1} = '   P1: Product(Vin, pwm) → Vin*pwm';
+    report_lines{end+1} = '   P2: Product(vC, ~pwm) → vC*~pwm (vC fed from capacitor output)';
+    report_lines{end+1} = '   S1: Add(Vin*pwm, vC*~pwm) | G1: Gain=1/L';
+    report_lines{end+1} = '   INTL: Integrator(IC=0) → iL output';
+    report_lines{end+1} = '';
+    report_lines{end+1} = '4. Capacitor Voltage Branch:';
+    report_lines{end+1} = '   P3: Product(iL, ~pwm) → iL*~pwm';
+    report_lines{end+1} = '   G2: Gain=-1/(R*C) → -vC/(R*C)';
+    report_lines{end+1} = '   S2: Add(-iL*~pwm/C, -vC/(R*C))';
+    report_lines{end+1} = '   INTC: Integrator(IC=0) → vC output';
+    report_lines{end+1} = '';
+    report_lines{end+1} = '5. To Workspace blocks: pwm, iL, vC (save to MATLAB workspace)';
+    report_lines{end+1} = '';
+    report_lines{end+1} = 'Solver: ode45 | MaxStep: 2e-7 | StopTime: tS=20ms';
+    report_lines{end+1} = 'Model workspace variables: Vin=12, L=100uH, C=220uF,';
+    report_lines{end+1} = '  R=10, fs=50kHz, D=0.6, tS=20e-3';
+    report_lines{end+1} = '';
+    report_lines{end+1} = 'To open: MATLAB > open("buck_boost_simulink.slx")';
+    report_lines{end+1} = '';
     report_lines{end+1} = '--- Transient Response ---';
     % Find settling time (within 2% of steady-state)
     settling_threshold = 0.02 * abs(Vout_mean);
@@ -174,5 +211,89 @@ function generate_report()
         fprintf('Text report available: simulation_report.txt\n');
     end
 
+    %% Print model construction guide separately (always available)
+    print_model_guide(Vin, Vout_des, L, C, R, fs, D);
+
     fprintf('\nReport generation complete.\n');
+end
+
+function print_model_guide(Vin, Vout_des, L, C, R, fs, D)
+%% Print Simulink model construction guide
+D_pct = D * 100;
+fid = fopen('simulink_model_guide.txt', 'w');
+
+fprintf(fid, '===============================================================\n');
+fprintf(fid, '    Buck-Boost Simulink Model: Build Guide\n');
+fprintf(fid, '    File: buck_boost_simulink.slx\n');
+fprintf(fid, '===============================================================\n');
+
+fprintf(fid, '\n--- Circuit Parameters ---\n');
+fprintf(fid, '  Vin=%.1fV  Vout_des=%.1fV  L=%.0fuH  C=%.0fuF\n', Vin, Vout_des, L*1e6, C*1e6);
+fprintf(fid, '  R=%.1fOhm  fs=%.0fkHz  D=%.2f(%.0f%%)\n', R, fs/1e3, D, D_pct);
+fprintf(fid, '  Solver: ode45 | MaxStep: 2e-7 | StopTime: tS=20ms\n');
+
+fprintf(fid, '\n--- How to Open ---\n');
+fprintf(fid, '  MATLAB Command Window: >> open("buck_boost_simulink.slx")\n');
+fprintf(fid, '  Or double-click buck_boost_simulink.slx in file browser\n');
+fprintf(fid, '  Then click Run (▶) to simulate, double-click Scope to see Vout\n');
+
+fprintf(fid, '\n--- Block-by-Block Instructions ---\n');
+fprintf(fid, '\nSTEP 1: PWM Generator\n');
+fprintf(fid, '  Library: Simulink > Sources > Pulse Generator\n');
+fprintf(fid, '  Name: PWM\n');
+fprintf(fid, '  Settings:\n');
+fprintf(fid, '    Amplitude = 1\n');
+fprintf(fid, '    Period = 1/fs = 1/%g = %.2g s\n', fs, 1/fs);
+fprintf(fid, '    PulseWidth = 100*D = %.0f%%\n', D_pct);
+fprintf(fid, '    PhaseDelay = 0\n');
+fprintf(fid, '  Output: PWM switching signal (1=ON, 0=OFF)\n');
+
+fprintf(fid, '\nSTEP 2: NOT Gate (1-pwm)\n');
+fprintf(fid, '  U1: Simulink > Math Operations > Unary Minus\n');
+fprintf(fid, '    Connect PWM → U1 input\n');
+fprintf(fid, '  C1: Simulink > Sources > Constant = 1\n');
+fprintf(fid, '  NOT: Simulink > Math Operations > Add, Inputs = "+-"\n');
+fprintf(fid, '    Connect C1(+) + U1(-) → NOT output = 1-pwm\n');
+
+fprintf(fid, '\nSTEP 3: Inductor Current (dIL/dt)\n');
+fprintf(fid, '  Equation: dIL/dt = (Vin*pwm - vC*~pwm)/L\n');
+fprintf(fid, '  VinC: Constant = Vin = %.1f\n', Vin);
+fprintf(fid, '  P1: Product(VinC, PWM) → Vin*pwm\n');
+fprintf(fid, '  P2: Product(vC, NOT) → vC*~pwm (vC from capacitor output)\n');
+fprintf(fid, '  S1: Add(P1, P2) → Vin*pwm + vC*~pwm\n');
+fprintf(fid, '  G1: Gain = 1/L = %g\n', 1/L);
+fprintf(fid, '  INTL: Integrator, IC=0 → iL output\n');
+
+fprintf(fid, '\nSTEP 4: Capacitor Voltage (dVC/dt)\n');
+fprintf(fid, '  Equation: dVC/dt = -iL*~pwm/C - vC/(R*C)\n');
+fprintf(fid, '  P3: Product(iL, NOT) → iL*~pwm\n');
+fprintf(fid, '  G2: Gain = -1/(R*C) = %g\n', -1/(R*C));
+fprintf(fid, '  S2: Add(P3, G2) → -iL*~pwm/C - vC/(R*C)\n');
+fprintf(fid, '  INTC: Integrator, IC=0 → vC output\n');
+
+fprintf(fid, '\nSTEP 5: Feedback Connection\n');
+fprintf(fid, '  Connect INTC output → P2 input 2 (vC feedback to inductor branch)\n');
+
+fprintf(fid, '\nSTEP 6: Signal Outputs\n');
+fprintf(fid, '  To Workspace blocks: pwm, iL, vC\n');
+fprintf(fid, '  Scope: connect to vC to view output voltage\n');
+
+fprintf(fid, '\n--- To Modify Parameters ---\n');
+fprintf(fid, '  Open Model Explorer (Ctrl+H) > Model Workspace\n');
+fprintf(fid, '  Edit values:\n');
+fprintf(fid, '    Vin  = %.1f   (input voltage)\n', Vin);
+fprintf(fid, '    L    = %.2e  (inductance)\n', L);
+fprintf(fid, '    C    = %.2e  (capacitance)\n', C);
+fprintf(fid, '    R    = %.1f   (load)\n', R);
+fprintf(fid, '    fs   = %.0f   (switching frequency)\n', fs);
+fprintf(fid, '    D    = %.2f   (duty cycle)\n', D);
+fprintf(fid, '    tS   = %.2e  (simulation stop time)\n', 20e-3);
+fprintf(fid, '  Then re-run simulation.\n');
+
+fprintf(fid, '\n===============================================================\n');
+fprintf(fid, '  To run: MATLAB > sim("buck_boost_simulink")\n');
+fprintf(fid, '  To rebuild: MATLAB > run("src/create_buck_boost_slx")\n');
+fprintf(fid, '===============================================================\n');
+fclose(fid);
+fprintf('Model guide saved: simulink_model_guide.txt\n');
 end
