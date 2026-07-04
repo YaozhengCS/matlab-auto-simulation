@@ -11,3 +11,4 @@ __pycache__/
 .hermes-verify.sh
 *.slxc
 slprj/
+buck_boost_simulink.slx
